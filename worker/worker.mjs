@@ -26,7 +26,7 @@ import {
 import { ft, fmtFriends, FRIENDS_MAX } from '../src/friends.mjs';
 import { prettyBody } from '../src/pretty.mjs';
 import { approveAt, banAt, cleanTaskText, hideAt, lessonDates, nextLessons, subjectKey, subjectsOf, taskState, taskTx, validDay, TASKS_PER_DAY, TASK_KEEP_DAYS, TASK_HORIZON } from '../src/tasks.mjs';
-import { lw as lessonWords, nextJoke, jokeList, jokePool, jokeText, jokeHtml, isTeacherKey, paragraphs, lessonRunPlan, clock } from '../src/lessons.mjs';
+import { lw as lessonWords, voteRow, jokeId, tasteOf, applyVote, nextJoke, jokeList, jokePool, jokeText, jokeHtml, isTeacherKey, paragraphs, lessonRunPlan, clock } from '../src/lessons.mjs';
 
 const PAGE = 36; // groups per page in the picker (3 columns × 12 rows); bigger courses are split by direction first
 const TPAGE = 16; // teachers per page in the picker
@@ -380,7 +380,7 @@ async function getEntity(env, row) {
 let schemaReady = false;
 // Bump when the tables/columns below change. A fresh Worker instance (~900 a day) then only reads this one row instead of
 // re-checking every table — that check used to be more than half of all the database reads.
-const SCHEMA_VERSION = '2026-11-10a';
+const SCHEMA_VERSION = '2026-12-02a';
 async function db(env) {
   if (!schemaReady) {
     try {
@@ -549,6 +549,9 @@ async function db(env) {
     if (!cols.some((c) => c.name === 'lr')) await addColumn('ALTER TABLE chats ADD COLUMN lr INTEGER NOT NULL DEFAULT 1', 'UPDATE chats SET lr = 0 WHERE alerts = 0');
     if (!cols.some((c) => c.name === 'de')) await addColumn('ALTER TABLE chats ADD COLUMN de INTEGER NOT NULL DEFAULT 1', 'UPDATE chats SET de = 0 WHERE alerts = 0');
     if (!cols.some((c) => c.name === 'lri')) await addColumn('ALTER TABLE chats ADD COLUMN lri INTEGER NOT NULL DEFAULT 0');
+    // jl / jd = ids of the reminder lines the person 👍-ed / 👎-ed (comma separated, newest last); a 👎 line is never sent to them again
+    if (!cols.some((c) => c.name === 'jl')) await addColumn("ALTER TABLE chats ADD COLUMN jl TEXT NOT NULL DEFAULT ''");
+    if (!cols.some((c) => c.name === 'jd')) await addColumn("ALTER TABLE chats ADD COLUMN jd TEXT NOT NULL DEFAULT ''");
     // lr_tag = the last lesson reminder this chat got ('YYYY-MM-DD:start'), de_day = the day of its last end-of-day message:
     // claimed right in the chat's own row (one write per message, nothing to clean up later)
     if (!cols.some((c) => c.name === 'lr_tag')) await addColumn('ALTER TABLE chats ADD COLUMN lr_tag TEXT');
@@ -970,7 +973,7 @@ async function onInternal(request, url, env) {
       binds.push(day);
     }
     const { results } = await D
-      .prepare(`SELECT chat_id, kind, role, group_id, lang, lr, de, lri FROM chats WHERE ${mode === 'everyone' ? "(group_id IS NOT NULL OR kind = 'private')" : 'group_id IS NOT NULL'} ${filter} AND chat_id > ? ORDER BY chat_id LIMIT ?`)
+      .prepare(`SELECT chat_id, kind, role, group_id, lang, lr, de, lri, jl, jd FROM chats WHERE ${mode === 'everyone' ? "(group_id IS NOT NULL OR kind = 'private')" : 'group_id IS NOT NULL'} ${filter} AND chat_id > ? ORDER BY chat_id LIMIT ?`)
       .bind(...binds, after, limit)
       .all();
     return json({ rows: results, next: results.length === limit ? results[results.length - 1].chat_id : null });
@@ -2913,10 +2916,28 @@ async function onEphemeralButton(env, cb, row, parts) {
     if (!list.length || isTeacherKey(key) !== (row.role === 'teacher')) return; // teacher lines only for teachers, student lines only for students
     const i = paras.findIndex((p) => list.some((e) => jokeText(e, lang) === p.text.trim()));
     if (i < 0) return;
-    const next = nextJoke(key, paras[i].text.trim(), lang);
+    const next = nextJoke(key, paras[i].text.trim(), lang, tasteOf(row).dis);
     if (!next) return;
     paras[i] = { text: next, html: jokeHtml(next) }; // a new line in a new type style
-    return edit(paras.map((p) => p.html).join('\n\n'), msg.reply_markup);
+    const rows = (msg.reply_markup?.inline_keyboard || []).filter((r) => !r.some((b) => /^jr:/.test(b.callback_data || '')));
+    return edit(paras.map((p) => p.html).join('\n\n'), { inline_keyboard: [...rows, voteRow(lang, key)] }); // new line → fresh 👍 / 👎
+  }
+  if (parts[0] === 'jr') { // 👍 / 👎 on the line shown
+    if (parts[1] !== '+' && parts[1] !== '-') return; // "~" = the already-answered button
+    const key = parts[2];
+    const list = jokePool(key);
+    if (!list.length || isTeacherKey(key) !== (row.role === 'teacher')) return;
+    const i = paras.findIndex((p) => list.some((e) => jokeText(e, lang) === p.text.trim()));
+    if (i < 0) return;
+    const entry = list.find((e) => jokeText(e, lang) === paras[i].text.trim());
+    const saved = applyVote(row, jokeId(entry), parts[1]);
+    await updateChat(env, chatId, saved);
+    const rows = (msg.reply_markup?.inline_keyboard || []).filter((r) => !r.some((b) => /^jr:/.test(b.callback_data || '')));
+    if (parts[1] === '+') return edit(paras.map((p) => p.html).join('\n\n'), { inline_keyboard: [...rows, [{ text: LW.liked, callback_data: 'jr:~' }]] });
+    // 👎: the line is replaced at once by another one that is not disliked
+    const next = nextJoke(key, paras[i].text.trim(), lang, tasteOf({ ...row, ...saved }).dis);
+    if (next) paras[i] = { text: next, html: jokeHtml(next) };
+    return edit(paras.map((p) => p.html).join('\n\n'), { inline_keyboard: [...rows, [{ text: LW.disliked, callback_data: 'jr:~' }], ...(next ? [voteRow(lang, key)] : [])] });
   }
   const kind = parts[0], act = parts[1];
   const offLine = kind === 'lr' ? LW.offLr : LW.offDe, onLine = kind === 'lr' ? LW.onLr : LW.onDe;
@@ -2931,7 +2952,7 @@ async function onEphemeralButton(env, cb, row, parts) {
     const key = parts[2] && jokeList(parts[2]) ? parts[2] : null;
     const row1 = [{ text: LW.off, callback_data: `${kind}:off` }];
     if (key) row1.push({ text: LW.more, callback_data: `jk:${key}` });
-    return edit(`${base}\n\n${esc(onLine)}`, { inline_keyboard: [row1] });
+    return edit(`${base}\n\n${esc(onLine)}`, { inline_keyboard: key ? [row1, voteRow(lang, key)] : [row1] });
   }
 }
 
@@ -2969,7 +2990,7 @@ async function onCallback(env, cb) {
   tg(env, 'answerCallbackQuery', { callback_query_id: cb.id }); // stop the loading spinner (no need to wait)
   // the same "choose" button tapped twice within a few seconds: the first tap already did everything (and sent the follow-up messages)
   if ((kind === 'g' || kind === 'tp') && repeatedTap(chatId, msg.message_id, cb.data)) return;
-  if (kind === 'lr' || kind === 'de' || kind === 'jk') return onEphemeralButton(env, cb, row, parts);
+  if (kind === 'lr' || kind === 'de' || kind === 'jk' || kind === 'jr') return onEphemeralButton(env, cb, row, parts);
   if (kind === 'fr' && !isGroupChat) return onFriendButton(env, cb, row, parts);
   if (kind === 'adm') {
     if (isAdminChat(env, chatId)) await sendStats(env, chatId, msg.message_id); // refresh — admin's own chat only
