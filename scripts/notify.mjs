@@ -17,7 +17,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { prettyBody } from '../src/pretty.mjs';
-import { daySlots, continuesPrevious, staysInRoom, pickReminderJoke, pickDayEndJoke, fmtLessonReminder, fmtDayEnd, ephemeralKeyboard, jokeText, LR_BEFORE, LR_DELETE_AFTER_START, DE_DELETE_AFTER } from '../src/lessons.mjs';
+import { tasteOf, daySlots, continuesPrevious, staysInRoom, pickReminderJoke, pickDayEndJoke, fmtLessonReminder, fmtDayEnd, ephemeralKeyboard, jokeText, LR_BEFORE, LR_DELETE_AFTER_START, DE_DELETE_AFTER } from '../src/lessons.mjs';
 import { fmtTodayLeft, fmtChanges, fmtWeek, fmtWeekCaption, fmtTomorrow, fmtTomorrowFull, setSubjects, tr, tashkentNow, addDays, mondayOf, weekday, ymd, weekImgPath, noTimetable, bcMessage, parseSubject } from '../src/shared.mjs';
 
 const { BOT_TOKEN, WORKER_URL, ADMIN_KEY } = process.env;
@@ -461,12 +461,12 @@ async function sendLessons(index) {
           if (!sub.lr || nowMin < slot.start - LR_BEFORE || nowMin > slot.start - 2 || continuesPrevious(prev, slot)) return;
           const stay = staysInRoom(prev, slot);
           const type = parseSubject(slot.lessons[0].s).type;
-          const joke = pickReminderJoke({ teacher, type, first: i === 0, last: i === slots.length - 1, start: slot.start, wd, stay, lecture: type === 'lecture', subject: slot.lessons[0].s, seed: sub.chat_id, day: dayNum });
+          const joke = pickReminderJoke({ teacher, type, first: i === 0, last: i === slots.length - 1, start: slot.start, wd, stay, lecture: type === 'lecture', subject: slot.lessons[0].s, seed: sub.chat_id, day: dayNum, taste: tasteOf(sub) });
           todo.push({ sub, kind: 'lr', tag: `${day}:${slot.start}`, slot, stay, joke, intro: !sub.lri, delAt: at(slot.start + LR_DELETE_AFTER_START) });
         });
         const last = slots[slots.length - 1];
         if (sub.de && nowMin >= last.end - 1 && nowMin <= last.end + 45) { // (from a minute before the bell: that run is the next class's reminder)
-          todo.push({ sub, kind: 'de', tag: day, joke: pickDayEndJoke({ teacher, wd, seed: sub.chat_id, day: dayNum }), delAt: at(last.end + DE_DELETE_AFTER) });
+          todo.push({ sub, kind: 'de', tag: day, joke: pickDayEndJoke({ teacher, wd, seed: sub.chat_id, day: dayNum, taste: tasteOf(sub) }), delAt: at(last.end + DE_DELETE_AFTER) });
         }
       }
     }
