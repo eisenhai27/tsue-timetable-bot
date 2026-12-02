@@ -18,7 +18,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { prettyBody } from '../src/pretty.mjs';
 import { daySlots, continuesPrevious, staysInRoom, pickReminderJoke, pickDayEndJoke, fmtLessonReminder, fmtDayEnd, ephemeralKeyboard, jokeText, LR_BEFORE, LR_DELETE_AFTER_START, DE_DELETE_AFTER } from '../src/lessons.mjs';
-import { fmtChanges, fmtWeek, fmtWeekCaption, fmtTomorrow, fmtTomorrowFull, setSubjects, tr, tashkentNow, addDays, mondayOf, weekday, ymd, weekImgPath, noTimetable, bcMessage, parseSubject } from '../src/shared.mjs';
+import { fmtTodayLeft, fmtChanges, fmtWeek, fmtWeekCaption, fmtTomorrow, fmtTomorrowFull, setSubjects, tr, tashkentNow, addDays, mondayOf, weekday, ymd, weekImgPath, noTimetable, bcMessage, parseSubject } from '../src/shared.mjs';
 
 const { BOT_TOKEN, WORKER_URL, ADMIN_KEY } = process.env;
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/+$/, '');
@@ -253,7 +253,9 @@ async function sendTomorrow(index, window, day) {
       if (await mustSkip(sub.chat_id)) continue;
       const g = await loadGroup(sub);
       if (!g) continue;
-      const text = sub.kind === 'private' ? fmtTomorrow(g, index, tomorrow, sub.lang) : fmtTomorrowFull(g, index, tomorrow, sub.lang);
+      // a reminder time that falls before today's classes are over (e.g. 12:00 for a 13:00 class) → what is still ahead today
+      const text = (window && fmtTodayLeft(g, index, now, sub.lang, sub.kind !== 'private'))
+        || (sub.kind === 'private' ? fmtTomorrow(g, index, tomorrow, sub.lang) : fmtTomorrowFull(g, index, tomorrow, sub.lang));
       if (text) todo.push({ sub, g, text });
     }
     const mine = day ? await claim('tmr', day, todo.map((x) => x.sub.chat_id)) : null;
