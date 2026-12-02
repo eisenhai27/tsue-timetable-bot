@@ -665,6 +665,32 @@ export function fmtTomorrow(group, index, date, lang) {
   return `${title}\n${line2}\n\n${line3}\n${w.finish(last)}`;
 }
 
+/**
+ * The daily reminder, when its time falls BEFORE today's classes are over (a second-shift student who picked 12:00 wants
+ * the 13:00 class, not tomorrow's list): what is still ahead today. null when nothing is left → the caller sends tomorrow's.
+ * `full` = the whole remaining list (group chats), otherwise a short "next class" ping.
+ */
+export function fmtTodayLeft(group, index, nowDate, lang, full = false) {
+  const L = tr(lang);
+  const w = words(lang);
+  const d = weekday(nowDate);
+  if (d === 6) return null;
+  const nowM = nowDate.getUTCHours() * 60 + nowDate.getUTCMinutes();
+  const ls = lessonsForDay(group, d, weekParity(index.weekA, nowDate)).filter((l) => mins(times(index.periods, l).b) > nowM);
+  if (!ls.length) return null;
+  const title = lang === 'ru' ? `☀️ <b>Сегодня ещё</b> — ${L.days[d]}, ${fmtDate(nowDate, lang)}`
+    : lang === 'en' ? `☀️ <b>Still ahead today</b> — ${L.days[d]}, ${fmtDate(nowDate, lang)}`
+    : `☀️ <b>Bugun hali bor</b> — ${L.days[d]}, ${fmtDate(nowDate, lang)}`;
+  if (full) return clip(`${title}\n\n${fmtDay(group, index, nowDate, lang, nowDate)}`);
+  const first = times(index.periods, ls[0]);
+  const firstName = subjHtml(parseSubject(ls[0].s, lang));
+  const last = times(index.periods, ls[ls.length - 1]).b;
+  const line3 = lang === 'ru' ? `🕘 Ближайшая пара: <b>${first.a}</b> — ${firstName}`
+    : lang === 'en' ? `🕘 Next class: <b>${first.a}</b> — ${firstName}`
+    : `🕘 Keyingi dars: <b>${first.a}</b> — ${firstName}`;
+  return `${title}\n${whoIcon(group)} ${esc(group.name)} · ${w.count(ls.length)}\n\n${line3}\n${w.finish(last)}`;
+}
+
 /** Full list of tomorrow's classes (the daily reminder for group chats). null on a free day → send nothing. */
 export function fmtTomorrowFull(group, index, date, lang) {
   const d = weekday(date);
