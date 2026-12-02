@@ -1,7 +1,7 @@
 // Lesson reminders: slots, "continues the previous class", "stays in the room", joke picking rules and the joke list itself.
 import fs from 'node:fs';
 import { JOKES, SUBJECT_JOKES } from '../src/jokes.mjs';
-import { daySlots, continuesPrevious, staysInRoom, pickReminderJoke, pickDayEndJoke, fmtLessonReminder, fmtDayEnd, nextJoke, jokeList, jokeText, isTeacherKey, jokeHtml, entitiesToHtml, paragraphs, lessonRunPlan, clock, jokePool } from '../src/lessons.mjs';
+import { daySlots, continuesPrevious, staysInRoom, pickReminderJoke, pickDayEndJoke, fmtLessonReminder, fmtDayEnd, nextJoke, jokeList, jokeText, isTeacherKey, jokeHtml, entitiesToHtml, paragraphs, lessonRunPlan, clock, jokePool, jokeId, tasteOf, applyVote, voteRow, ephemeralKeyboard } from '../src/lessons.mjs';
 import { LANGS } from '../src/shared.mjs';
 
 let fails = 0;
@@ -114,5 +114,32 @@ check('…and one an hour after the last class', plan.some((m) => m - Math.max(.
 check('no two moments closer than 4 minutes, except two reminders', plan.every((m, i) => i === 0 || m - plan[i - 1] >= 4 || (starts.includes(m + 11) && starts.includes(plan[i - 1] + 11))));
 check('a day of short breaks: the reminder never moves, nothing runs before the bell but the day-end message', (() => { const p = lessonRunPlan([{ start: '08:30', end: '09:50' }, { start: '10:00', end: '11:20' }]); return p.includes(8 * 60 + 19) && p.includes(9 * 60 + 49) && !p.includes(9 * 60 + 51) && p.includes(8 * 60 + 41); })());
 
+
+// ---- 👍 / 👎 on the lines
+{
+  const e0 = JOKES.s_any[0], e1 = JOKES.s_any[1];
+  check('a line id is stable and short', jokeId(e0) === jokeId({ uz: e0.uz }) && /^[0-9a-z]{6}$/.test(jokeId(e0)) && jokeId(e0) !== jokeId(e1));
+  let row = { jl: '', jd: '' };
+  row = { ...row, ...applyVote(row, jokeId(e0), '-') };
+  check('👎 is saved', tasteOf(row).dis.has(jokeId(e0)));
+  let seen0 = false;
+  for (let i = 0; i < 3000; i++) { const p = pickReminderJoke(ctx({ type: null, subject: 'X', taste: tasteOf(row) })); if (p.entry === e0) seen0 = true; }
+  check('a 👎 line is never sent again (reminders)', !seen0);
+  let endSeen = false;
+  const de = JOKES.s_end[0]; const row2 = { ...applyVote({ jl: '', jd: '' }, jokeId(de), '-') };
+  for (let i = 0; i < 2000; i++) if (pickDayEndJoke({ teacher: false, wd: 1, taste: tasteOf(row2) }).entry === de) endSeen = true;
+  check('…and the same at the end of the day', !endSeen);
+  check('"another one" skips disliked lines', (() => { for (let i = 0; i < 300; i++) if (nextJoke('s_any', 'x', 'uz', tasteOf(row).dis) === e0.uz) return false; return true; })());
+  const row3 = { ...applyVote(row, jokeId(e0), '+') };
+  check('👍 after a 👎 moves the line over', tasteOf(row3).like.has(jokeId(e0)) && !tasteOf(row3).dis.has(jokeId(e0)));
+  let liked = 0; const N2 = 4000;
+  for (let i = 0; i < N2; i++) if (pickReminderJoke(ctx({ type: null, subject: 'X', taste: tasteOf(row3) })).entry === e0) liked++;
+  check('a 👍 line comes more often than average', liked / N2 > 1.5 / JOKES.s_any.length, liked / N2);
+  check('everything disliked → still a line, never silence', (() => { let r = { jl: '', jd: '' }; for (const e of JOKES.s_any) r = { ...r, ...applyVote(r, jokeId(e), '-') }; return !!pickReminderJoke(ctx({ type: null, subject: 'X', taste: tasteOf(r) })).entry; })());
+  check('a teacher never gets a student line after votes', pickReminderJoke(ctx({ teacher: true, taste: tasteOf(row3) })).key.startsWith('t_'));
+  check('the list is capped', (() => { let r = { jl: '', jd: '' }; for (let i = 0; i < 300; i++) r = { ...r, ...applyVote(r, 'id' + String(i).padStart(4, '0'), '-') }; return r.jd.split(',').length === 120; })());
+  const kb = ephemeralKeyboard('uz', 'lr', 's_any').inline_keyboard;
+  check('the keyboard has 👍 / 👎 and the callbacks fit Telegram\'s 64 bytes', kb[1].length === 2 && kb.flat().every((b) => b.callback_data.length <= 64));
+}
 console.log(fails ? `\n${fails} lessons check(s) failed` : '\nAll lessons unit checks passed ✅');
 process.exit(fails ? 1 : 0);
