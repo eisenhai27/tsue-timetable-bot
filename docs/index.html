@@ -180,6 +180,9 @@ mark{background:var(--bolt);color:#10233F;border-radius:4px;padding:0 1px}
 .room.same{box-shadow:inset 0 0 0 2px var(--good)}
 .room{display:flex;flex-direction:column;align-items:flex-start;background:var(--good-bg);color:var(--good);border-radius:12px;padding:7px 11px;font-weight:800;font-size:13px;line-height:1.25}
 .room small{font-size:11px;font-weight:700;opacity:.75}
+.room.held{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line,rgba(128,128,128,.4));color:var(--muted,inherit)}
+.room .ht{opacity:.9;font-weight:800}
+.heldnote{margin:2px 0 10px;padding:9px 12px;border-radius:12px;background:var(--card,rgba(128,128,128,.1));font-size:12px;line-height:1.4;opacity:.85}
 .pill.now{color:var(--navy)} .pill.now.on{background:var(--bolt);color:#3B2A00}
 html.dark .pill.now{color:var(--bolt)} html.dark .pill.now.on{color:#3B2A00}
 
@@ -508,6 +511,7 @@ const I = {
     months:['Yanvar','Fevral','Mart','Aprel','May','Iyun','Iyul','Avgust','Sentabr','Oktabr','Noyabr','Dekabr'],
     monthsG:['yanvar','fevral','mart','aprel','may','iyun','iyul','avgust','sentabr','oktabr','noyabr','dekabr'],
     dateF:(d,m)=>`${d}-${m}`, goToday:'Bugun', nowBtn:'Hozir', freeNowT:"Hozir bo'sh xonalar", freeNextT:"Keyingi parada bo'sh", allB:'Hammasi',
+    heldTag:'🔒 band bo\'lishi mumkin', heldNote:"🔒 — bu xonada shu hafta umuman dars yo'q. U tutorlar yoki ustozlar uchun band qilingan bo'lishi mumkin — kirishdan oldin so'rab ko'ring.",
     tillEnd:'kun oxirigacha', pairShort:'para', done:'Darslar tugadi', doneToday:'Bugungi darslar tugadi', thisWeek:'Shu hafta', nextWeek:'Keyingi hafta', weekA:'Yuqori hafta', weekB:'Quyi hafta',
     now:'Hozir', next:'Keyingi', noLessons:"Bu kuni dars yo'q", noTT:"Bu guruh uchun jadval hali EduPage'da kiritilmagan. Jadval paydo bo'lishi bilan shu yerda ko'rinadi.", noDay:"Dars yo'q", searchPh:"Guruh, o'qituvchi, xona…", teacherPh:'Familiya…',
     all:'Hammasi', groups:'Guruhlar', teachers:"O'qituvchilar", rooms:'Xonalar', recent:"So'nggi", favs:'Sevimlilar', browse:"Fakultet bo'yicha",
@@ -536,6 +540,7 @@ const I = {
     months:['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'],
     monthsG:['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'],
     dateF:(d,m)=>`${d} ${m}`, goToday:'Сегодня', nowBtn:'Сейчас', freeNowT:'Свободно сейчас', freeNextT:'Свободно на след. паре', allB:'Все',
+    heldTag:'🔒 может быть занята', heldNote:'🔒 — в этой аудитории на этой неделе нет ни одной пары. Возможно, она закреплена за тьюторами или преподавателями — лучше уточнить, прежде чем заходить.',
     tillEnd:'до конца дня', pairShort:'пара', done:'Пары закончились', doneToday:'Сегодняшние пары закончились', thisWeek:'Эта неделя', nextWeek:'Следующая', weekA:'Верхняя неделя', weekB:'Нижняя неделя',
     now:'Сейчас', next:'Далее', noLessons:'В этот день пар нет', noTT:'Для этой группы расписание в EduPage ещё не внесено. Как только оно появится, оно будет здесь.', noDay:'Пар нет', searchPh:'Группа, преподаватель, ауд.…', teacherPh:'Фамилия…',
     all:'Все', groups:'Группы', teachers:'Преподаватели', rooms:'Аудитории', recent:'Недавние', favs:'Избранное', browse:'По факультетам',
@@ -564,6 +569,7 @@ const I = {
     months:['January','February','March','April','May','June','July','August','September','October','November','December'],
     monthsG:['January','February','March','April','May','June','July','August','September','October','November','December'],
     dateF:(d,m)=>`${m} ${d}`, goToday:'Today', nowBtn:'Now', freeNowT:'Free right now', freeNextT:'Free next period', allB:'All',
+    heldTag:'🔒 may be reserved', heldNote:'🔒 — this room has no classes at all this week. It may be reserved for tutors or other instructors, so it is worth asking before you go in.',
     tillEnd:'rest of the day', pairShort:'period', done:'Classes are over', doneToday:"Today's classes are over", thisWeek:'This week', nextWeek:'Next week', weekA:'Upper week', weekB:'Lower week',
     now:'Now', next:'Next', noLessons:'No classes this day', noTT:'This group\'s timetable has not been entered in EduPage yet. It will show up here as soon as it appears.', noDay:'No classes', searchPh:'Group, teacher, room…', teacherPh:'Surname…',
     all:'All', groups:'Groups', teachers:'Teachers', rooms:'Rooms', recent:'Recent', favs:'Favorites', browse:'By faculty',
@@ -1866,7 +1872,7 @@ const renderFree = safe(async function () {
     let q = S.freeP;
     while (q < lastP && !isBusy(b, S.freeDay, q + 1)) q++;
     const bld = (/^([^-/\s]+)/.exec(name) || [, '?'])[1];
-    free.push({ name, bld, until: q >= lastP ? null : INDEX.periods.find(x => x.p === q).end, len: q - S.freeP });
+    free.push({ held: !b.length, name, bld, until: q >= lastP ? null : INDEX.periods.find(x => x.p === q).end, len: q - S.freeP });
   }
   // buildings sorted numerically, with counts
   const bCount = {};
@@ -1878,7 +1884,7 @@ const renderFree = safe(async function () {
   const groups = {};
   for (const r of shown) (groups[r.bld] ||= []).push(r);
   // inside a building: longest-free first, then by room number
-  for (const k in groups) groups[k].sort((a, b) => b.len - a.len || a.name.localeCompare(b.name, undefined, { numeric: true }));
+  for (const k in groups) groups[k].sort((a, b) => (a.held ? 1 : 0) - (b.held ? 1 : 0) || b.len - a.len || a.name.localeCompare(b.name, undefined, { numeric: true }));
   const keys = Object.keys(groups).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   const per = INDEX.periods.find(x => x.p === S.freeP);
   const bName = (k) => /^\d+$/.test(k) ? L.bld(k) : k;
@@ -1899,12 +1905,12 @@ const renderFree = safe(async function () {
       const need = !at && next ? ref.from : 0;
       const ok = (r) => !need || r.until == null || mins(r.until) >= need ? 0 : 1;
       const list = free.filter(r => r.bld === pl.bld).map(r => ({ ...r, floor: place(r.name).floor }))
-        .sort((x, y) => ok(x) - ok(y) || (x.floor === pl.floor ? 0 : 1) - (y.floor === pl.floor ? 0 : 1) || (pl.floor == null || x.floor == null || y.floor == null ? 0 : Math.abs(x.floor - pl.floor) - Math.abs(y.floor - pl.floor)) || y.len - x.len || x.name.localeCompare(y.name, undefined, { numeric: true }))
+        .sort((x, y) => ok(x) - ok(y) || (x.held ? 1 : 0) - (y.held ? 1 : 0) || (x.floor === pl.floor ? 0 : 1) - (y.floor === pl.floor ? 0 : 1) || (pl.floor == null || x.floor == null || y.floor == null ? 0 : Math.abs(x.floor - pl.floor) - Math.abs(y.floor - pl.floor)) || y.len - x.len || x.name.localeCompare(y.name, undefined, { numeric: true }))
         .slice(0, 8);
       near = { why, list, floor: pl.floor };
     }
   }
-  const nearHtml = near && S.freeBld === 'all' && !fq ? `<div class="near"><h4>${esc(L.nearT)}</h4><div class="nref">${esc(near.why)}</div>${near.list.length ? `<div class="rooms">${near.list.map(r => `<button class="room${r.floor != null && r.floor === near.floor ? ' same' : ''}" data-room="${esc(r.name)}">${roomTxt(r.name)}<small>${r.floor != null ? esc(L.floorW(r.floor)) + ' · ' : ''}${esc(r.until ? L.until(r.until) : L.tillEnd)}${seatsTxt(r.name)}</small></button>`).join('')}</div>` : `<div class="muted small">${esc(L.nearNone)}</div>`}</div>` : '';
+  const nearHtml = near && S.freeBld === 'all' && !fq ? `<div class="near"><h4>${esc(L.nearT)}</h4><div class="nref">${esc(near.why)}</div>${near.list.length ? `<div class="rooms">${near.list.map(r => `<button class="room${r.floor != null && r.floor === near.floor ? ' same' : ''}" data-room="${esc(r.name)}">${roomTxt(r.name)}<small>${r.floor != null ? esc(L.floorW(r.floor)) + ' · ' : ''}${esc(r.until ? L.until(r.until) : L.tillEnd)}${seatsTxt(r.name)}</small>${r.held ? `<small class="ht">🔒</small>` : ''}</button>`).join('')}</div>` : `<div class="muted small">${esc(L.nearNone)}</div>`}</div>` : '';
   const head = isNow ? (cs.mode === 'now' ? L.freeNowT : L.freeNextT) : L.free;
   app.innerHTML = `<div class="wrap"><div class="hero"><div class="rings"><i></i><i></i></div>
       <div class="hrow"><span class="mark"><img src="icon-192.png" alt=""></span><div class="htitle wrap2"><div class="t1">${esc(head)}</div><div class="t2">${nbh(esc(L.freeFor(L.days[S.freeDay], S.freeP)))} · <span class="nw">${esc(per.start)}–${esc(per.end)}</span></div></div>
@@ -1915,7 +1921,8 @@ const renderFree = safe(async function () {
     <div class="slotbar"><button class="pill ${S.freeBld === 'all' ? 'on' : ''}" data-fb="all">🏢 ${esc(L.allB)}</button>${blds.map(k => `<button class="pill ${S.freeBld === k ? 'on' : ''}" data-fb="${esc(k)}">${esc(bName(k))} <span class="muted">${bCount[k]}</span></button>`).join('')}</div>
     <label class="search">${ICO.search}<input id="fq" type="search" placeholder="${esc(L.filterRoom)}" value="${esc(S.freeQ)}"></label>
     ${nearHtml}
-    ${keys.map(k => `<div class="bld"><h4>${esc(bName(k))} · ${groups[k].length}</h4><div class="rooms">${groups[k].map(r => `<button class="room" data-room="${esc(r.name)}">${roomTxt(r.name)}<small>${esc(r.until ? L.until(r.until) : L.tillEnd)}${seatsTxt(r.name)}</small></button>`).join('')}</div></div>`).join('') || `<div class="empty">${esc(L.nothing)}</div>`}
+    ${shown.some(r => r.held) ? `<div class="heldnote">${esc(L.heldNote)}</div>` : ''}
+    ${keys.map(k => `<div class="bld"><h4>${esc(bName(k))} · ${groups[k].length}</h4><div class="rooms">${groups[k].map(r => `<button class="room${r.held ? ' held' : ''}" data-room="${esc(r.name)}">${roomTxt(r.name)}<small>${esc(r.until ? L.until(r.until) : L.tillEnd)}${seatsTxt(r.name)}</small>${r.held ? `<small class="ht">${esc(L.heldTag)}</small>` : ''}</button>`).join('')}</div></div>`).join('') || `<div class="empty">${esc(L.nothing)}</div>`}
     ${footHtml('')}
   </div>`;
   $('#langBtn').onclick = langSheet;
