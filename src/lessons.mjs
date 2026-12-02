@@ -14,7 +14,7 @@ const W = {
     stay: "🪑 Shu xonada qolasiz",
     intro: "🆕 Endi har dars oldidan eslatib turaman. Bu xabar dars boshlangach o'zi o'chib ketadi.",
     endS: '✅ Bugungi darslar tugadi!', endT: '✅ Bugungi darslaringiz tugadi!',
-    off: '🔕 Eslatmani o\'chirish', more: '😄 Yana bittasi', back: '↩️ Qayta yoqish',
+    off: '🔕 Eslatmani o\'chirish', more: '😄 Yana bittasi', back: '↩️ Qayta yoqish', like: '👍 Yoqdi', dislike: '👎 Yoqmadi', liked: "❤️ Yoqdi — shunaqa gaplar ko'proq bo'ladi", disliked: "🚫 Bu gap endi sizga chiqmaydi",
     offLr: "🔕 Dars oldidan eslatmalar o'chirildi. Qayta yoqish: shu tugma yoki ⚙️ Sozlamalar.",
     offDe: "🔕 Kun yakuni xabarlari o'chirildi. Qayta yoqish: shu tugma yoki ⚙️ Sozlamalar.",
     onLr: '🔔 Dars oldidan eslatmalar yoqildi.', onDe: '🔔 Kun yakuni xabarlari yoqildi.',
@@ -25,7 +25,7 @@ const W = {
     stay: '🪑 Остаётесь в этой аудитории',
     intro: '🆕 Теперь я напоминаю перед каждой парой. Это сообщение само исчезнет после начала пары.',
     endS: '✅ Пары на сегодня закончились!', endT: '✅ Ваши пары на сегодня закончились!',
-    off: '🔕 Отключить', more: '😄 Ещё одну', back: '↩️ Включить снова',
+    off: '🔕 Отключить', more: '😄 Ещё одну', back: '↩️ Включить снова', like: '👍 Нравится', dislike: '👎 Не нравится', liked: '❤️ Понравилось — таких фраз будет больше', disliked: '🚫 Эта фраза вам больше не попадётся',
     offLr: '🔕 Напоминания перед парами отключены. Включить снова: эта кнопка или ⚙️ Настройки.',
     offDe: '🔕 Сообщения в конце дня отключены. Включить снова: эта кнопка или ⚙️ Настройки.',
     onLr: '🔔 Напоминания перед парами включены.', onDe: '🔔 Сообщения в конце дня включены.',
@@ -36,7 +36,7 @@ const W = {
     stay: '🪑 You stay in this room',
     intro: '🆕 I now remind you before every class. This message disappears by itself once the class starts.',
     endS: "✅ That's all your classes for today!", endT: "✅ That's all your classes for today!",
-    off: '🔕 Turn off', more: '😄 Another one', back: '↩️ Turn back on',
+    off: '🔕 Turn off', more: '😄 Another one', back: '↩️ Turn back on', like: '👍 Like', dislike: '👎 Dislike', liked: "❤️ Liked — you'll get more lines like this", disliked: "🚫 You won't see this line again",
     offLr: '🔕 Class reminders are off. Turn them back on with this button or in ⚙️ Settings.',
     offDe: '🔕 End-of-day messages are off. Turn them back on with this button or in ⚙️ Settings.',
     onLr: '🔔 Class reminders are on.', onDe: '🔔 End-of-day messages are on.',
@@ -85,6 +85,23 @@ export function jokeList(key) {
   if (m) return SUBJECT_JOKES[Number(m[1])]?.list || null;
   return Object.hasOwn(JOKES, key) ? JOKES[key] : null;
 }
+/** A short stable id of a line (from its Uzbek text) — what a 👍 / 👎 is remembered by, so adding lines never shifts it. */
+export function jokeId(entry) {
+  let h = 2166136261;
+  for (const ch of String(entry?.uz || '')) { h ^= ch.codePointAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(36).padStart(6, '0').slice(-6);
+}
+export const VOTES_KEEP = 120; // lines remembered per person and kind
+/** "ab12cd,x9y8z7" → Set of ids. */
+export const idSet = (str) => new Set(String(str || '').split(',').filter(Boolean));
+/** The person's taste: { like: Set, dis: Set } from the two stored strings (chats.jl / chats.jd). */
+export const tasteOf = (row) => ({ like: idSet(row?.jl), dis: idSet(row?.jd) });
+/** Record a vote: returns the new { jl, jd } strings (a line is in one list only; the oldest are dropped past VOTES_KEEP). */
+export function applyVote(row, id, sign) {
+  const L = [...idSet(row?.jl)].filter((x) => x !== id), D = [...idSet(row?.jd)].filter((x) => x !== id);
+  (sign === '+' ? L : D).push(id);
+  return { jl: L.slice(-VOTES_KEEP).join(','), jd: D.slice(-VOTES_KEEP).join(',') };
+}
 const textOf = (entry, lang) => entry[LANGS.includes(lang) ? lang : 'uz'] || entry.uz;
 /** Teacher lines are the "t_" lists; everything else is for students. A teacher never gets a student line, nor the other way round. */
 export const isTeacherKey = (key) => String(key).startsWith('t_');
@@ -95,21 +112,25 @@ export const isTeacherKey = (key) => String(key).startsWith('t_');
  */
 export function pickReminderJoke(ctx, rand = Math.random) {
   const one = (list) => list[Math.floor(rand() * list.length)];
+  const taste = ctx.taste || { like: new Set(), dis: new Set() };
   const from = (key, filter) => {
     const all = jokeList(key) || [];
-    const list = filter ? all.filter(filter) : all;
-    return list.length ? { key, entry: one(list) } : null;
+    const base = filter ? all.filter(filter) : all;
+    const list = base.filter((e) => !taste.dis.has(jokeId(e))); // a 👎 line never comes back
+    if (!list.length) return null;
+    const liked = list.filter((e) => taste.like.has(jokeId(e)));
+    return { key, entry: liked.length && rand() < 0.4 ? one(liked) : one(list) }; // a 👍 line comes a bit more often
   };
   if (ctx.teacher) {
     const special = ctx.wd === 4 ? 't_fri' : ctx.wd === 5 ? 't_sat' : null;
-    return from(special && rand() < 0.3 ? special : 't_start');
+    return (special && rand() < 0.3 ? from(special) : null) || from('t_start') || (jokeList('t_start') ? { key: 't_start', entry: one(jokeList('t_start')) } : null);
   }
   if (ctx.stay) {
     const p = from('stay', ctx.lecture ? (e) => !e.win : null); // lecture halls often have no windows
     if (p) return p;
   }
   const subj = SUBJECT_JOKES.findIndex((x) => x.re.test(ctx.subject || ''));
-  if (subj >= 0 && rand() < 1 / 3) return from(`sub${subj}`);
+  if (subj >= 0 && rand() < 1 / 3) { const p = from(`sub${subj}`); if (p) return p; }
   const specials = [];
   if (ctx.first && ctx.start <= 8 * 60 + 30) specials.push('s_morning');
   if (ctx.last && !ctx.first) specials.push('s_last');
@@ -120,8 +141,8 @@ export function pickReminderJoke(ctx, rand = Math.random) {
   if (ctx.wd === 5) specials.push('s_sat');
   if (ctx.wd === 0 && ctx.first) specials.push('s_mon');
   if (ctx.start >= 12 * 60 + 30 && ctx.start <= 14 * 60 + 30) specials.push('s_lunch');
-  if (specials.length && rand() < 0.6) return from(one(specials));
-  return from('s_any');
+  if (specials.length && rand() < 0.6) { const p = from(one(specials)); if (p) return p; }
+  return from('s_any') || { key: 's_any', entry: one(jokeList('s_any')) }; // everything disliked: better a repeat than silence
 }
 
 /** End of the day: students get a cheerful line; teachers mostly (≈60%) a thank-you, otherwise a warm wish. Random each time. */
@@ -132,7 +153,12 @@ export function pickDayEndJoke(ctx, rand = Math.random) {
     else key = 't_wish';
   } else key = ctx.wd === 4 && rand() < 0.5 ? 's_end_fri' : ctx.wd === 5 && rand() < 0.5 ? 's_end_sat' : 's_end';
   const list = jokeList(key);
-  return { key, entry: list[Math.floor(rand() * list.length)] };
+  const taste = ctx.taste || { like: new Set(), dis: new Set() };
+  const ok = list.filter((e) => !taste.dis.has(jokeId(e)));
+  const pool = ok.length ? ok : list;
+  const liked = pool.filter((e) => taste.like.has(jokeId(e)));
+  const src = liked.length && rand() < 0.4 ? liked : pool;
+  return { key, entry: src[Math.floor(rand() * src.length)] };
 }
 
 /**
@@ -147,11 +173,11 @@ export function jokePool(key) {
 }
 
 /** Another line for the "😄 Another one" button (never the one shown). */
-export function nextJoke(key, current, lang) {
+export function nextJoke(key, current, lang, dis) {
   const list = jokePool(key);
   if (!list?.length) return null;
-  const others = list.filter((e) => textOf(e, lang) !== current);
-  const pool = others.length ? others : list;
+  const others = list.filter((e) => textOf(e, lang) !== current && !(dis && dis.has(jokeId(e))));
+  const pool = others.length ? others : list.filter((e) => textOf(e, lang) !== current).length ? list.filter((e) => textOf(e, lang) !== current) : list;
   return textOf(pool[Math.floor(Math.random() * pool.length)], lang);
 }
 
@@ -189,8 +215,10 @@ export function fmtLessonReminder(slot, lang, opts) {
 export const fmtDayEnd = (lang, teacher, joke, rand) => `${esc(teacher ? lw(lang).endT : lw(lang).endS)}\n\n${jokeHtml(joke, rand)}`;
 
 /** Buttons under them: turn this kind off, or swap the joke. kind = 'lr' (reminder) | 'de' (end of day). */
+/** 👍 / 👎 under a line: callback `jr:+:<key>` / `jr:-:<key>`. */
+export const voteRow = (lang, jokeKey) => [{ text: lw(lang).like, callback_data: `jr:+:${jokeKey}` }, { text: lw(lang).dislike, callback_data: `jr:-:${jokeKey}` }];
 export const ephemeralKeyboard = (lang, kind, jokeKey) => ({
-  inline_keyboard: [[{ text: lw(lang).off, callback_data: `${kind}:off` }, { text: lw(lang).more, callback_data: `jk:${jokeKey}` }]],
+  inline_keyboard: [[{ text: lw(lang).off, callback_data: `${kind}:off` }, { text: lw(lang).more, callback_data: `jk:${jokeKey}` }], voteRow(lang, jokeKey)],
 });
 
 // ---- editing a sent message in place (the buttons): Telegram hands back plain text + entities; turn them into HTML again
