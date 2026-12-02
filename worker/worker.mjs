@@ -2030,6 +2030,11 @@ async function onMessage(env, msg) {
   }
   if (!msg.text) return;
   const command = parseCommand(msg.text);
+  // "/start@SomeOtherBot" in a group is for that other bot — stay silent (a bare "/start" or "/start@ours" is ours)
+  if (command?.mention && chat.type !== 'private') {
+    const me = await getBotName(env);
+    if (me && command.mention.toLowerCase() !== me.toLowerCase()) return;
+  }
   if (chat.type === 'private') return onPrivate(env, msg, command);
   if (chat.type === 'group' || chat.type === 'supergroup') return onGroupChat(env, msg, command);
 }
