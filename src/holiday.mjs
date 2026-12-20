@@ -122,3 +122,13 @@ export const holidayAt = (idx, group) => (idx === 0 ? 9 * 60 : group ? 18 * 60 :
 /** Teachers (private chats) get the announcement and the last-day line only — the daily lines are written for students. */
 export const holidayForTeacher = (idx) => idx === 0 || idx === HOLIDAY_DAYS - 1;
 export const holidayLists = { GROUP, PERSONAL, ANNOUNCE_GROUP, ANNOUNCE_PRIVATE, LAST_GROUP };
+
+// ---- during the break the bot politely refuses to show timetables (until 13 January, so the first days of the new term can be checked)
+export const REST_TO = '2027-01-13';
+export const holidayRest = (day) => day >= HOLIDAY_FROM && day <= REST_TO;
+const REST = [
+  "😴 Dam olsangizchi! Kanikul — 13-yanvargacha darslar yo'q, jadval ham yo'q. Hozir choy ichib, miyangizga dam bering ☕\n\nJadval 14-yanvardan yana ishlaydi.",
+  "😴 Отдохните же! Каникулы — до 13 января ни пар, ни расписания. Сейчас лучше выпить чаю и дать мозгу отдохнуть ☕\n\nРасписание снова заработает с 14 января.",
+  "😴 Go and rest! It's the break — no classes and no timetable until 13 January. Have some tea and let your brain relax ☕\n\nThe timetable is back from 14 January.",
+];
+export const holidayRestText = (lang) => REST[{ uz: 0, ru: 1, en: 2 }[L(lang)]];
