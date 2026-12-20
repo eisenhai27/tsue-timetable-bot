@@ -18,6 +18,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { prettyBody } from '../src/pretty.mjs';
 import { tasteOf, daySlots, continuesPrevious, staysInRoom, pickReminderJoke, pickDayEndJoke, fmtLessonReminder, fmtDayEnd, ephemeralKeyboard, jokeText, LR_BEFORE, LR_DELETE_AFTER_START, DE_DELETE_AFTER } from '../src/lessons.mjs';
+import { holidayIndex, holidayQuiet, holidayText, holidayAt, holidayForTeacher, holidayKeyboard } from '../src/holiday.mjs';
 import { fmtTodayLeft, fmtChanges, fmtWeek, fmtWeekCaption, fmtTomorrow, fmtTomorrowFull, setSubjects, tr, tashkentNow, addDays, mondayOf, weekday, ymd, weekImgPath, noTimetable, bcMessage, parseSubject } from '../src/shared.mjs';
 
 const { BOT_TOKEN, WORKER_URL, ADMIN_KEY } = process.env;
@@ -428,6 +429,34 @@ async function paced(list, fn) {
   await Promise.all(Array.from({ length: Math.min(8, list.length) }, lane));
 }
 
+/**
+ * Winter break: instead of timetables, one line a day — a conversation topic for groups (18:00), a light line for private
+ * chats (10:00); the first day (21 Dec) is the announcement for everybody (09:00). Each chat is claimed once per day.
+ * Returns how many were sent.
+ */
+async function sendHoliday(today, nowMin) {
+  const idx = holidayIndex(today);
+  if (idx < 0) return 0;
+  let n = 0;
+  for await (const page of subscriberPages('holiday', `&day=${today}`)) {
+    const todo = page.filter((s) => {
+      const group = s.kind !== 'private';
+      if (!group && s.role === 'teacher' && !holidayForTeacher(idx)) return false;
+      return nowMin >= holidayAt(idx, group);
+    });
+    if (!todo.length) continue;
+    const mine = await claim('hol', today, todo.map((s) => s.chat_id));
+    const retry = [];
+    await paced(todo.filter((s) => mine.has(s.chat_id)), async (sub) => {
+      const text = holidayText(idx, sub.lang, sub.kind !== 'private');
+      if (text && await send(sub.chat_id, text, holidayKeyboard(sub.lang), null, null, { pace: true })) n++;
+      else if (text) retry.push(sub.chat_id);
+    });
+    await unclaim('hol', today, retry);
+  }
+  return n;
+}
+
 async function sendLessons(index) {
   // LESSON_AT = the planned minute (HH:MM, Tashkent) the Worker woke this run for. The run starts a few minutes early: it works
   // out everything to send by then, and starts sending just early enough that the middle of the batch goes exactly on time.
@@ -538,9 +567,12 @@ async function main() {
     // hours, so a chat that just moved its time to the early morning is not woken up with yesterday's news.
     const nowMin = now.getUTCHours() * 60 + now.getUTCMinutes();
     const from = Math.max(-1, nowMin - LOOKBACK_MIN);
-    const { n, failed } = await sendTomorrow(index, [from, nowMin], today);
+    const quiet = holidayQuiet(today) || holidayQuiet(ymd(addDays(now, 1))); // winter break: no timetable messages
+    const { n, failed } = quiet ? { n: 0, failed: 0 } : await sendTomorrow(index, [from, nowMin], today);
     if (n > 0 || failed > 0) console.log(`auto: sent tomorrow's reminder to ${n} chats${failed ? `, ${failed} to retry` : ''}`);
-    if (weekday(now) === 6 && now.getUTCHours() >= 20) {
+    const hol = await sendHoliday(today, nowMin);
+    if (hol) console.log(`auto: winter-break message to ${hol} chats`);
+    if (!quiet && weekday(now) === 6 && now.getUTCHours() >= 20) {
       const failedWeekly = await sendWeekly(index, today);
       if (failedWeekly) console.log(`auto: weekly timetable — ${failedWeekly} chats to retry`);
     }
@@ -548,7 +580,8 @@ async function main() {
     const gone = await deleteDue(); // announcements whose "⏳ N hours" are up (and any lesson message a lessons run missed)
     if (gone) console.log(`auto: deleted ${gone} expired messages`);
   } else if (mode === 'lessons') {
-    await sendLessons(index);
+    if (holidayQuiet(today)) console.log('lessons: winter break — nothing to send');
+    else await sendLessons(index);
   } else if (mode === 'broadcast') {
     await sendQueuedBroadcast();
   } else if (mode === 'announce') {
