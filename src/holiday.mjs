@@ -31,6 +31,17 @@ const ANNOUNCE_PRIVATE = [
   "🎄❄️ <b>КАНИКУЛЫ НАЧАЛИСЬ!</b>\n\n📣 С сегодняшнего дня и до 17 января пар нет — значит, нет ни расписания, ни напоминаний.\n\n🤝 Договор: вы меня не беспокоите, и я вас не беспокою. Спросите расписание — отвечу «Отдыхайте!» 😴\n\nИногда буду присылать лёгкую шутку или тёплое слово 🙂 Если не хотите — выключите кнопкой ниже.\n\nС 18 января всё вернётся. Хорошего отдыха! 🛌🍊",
   "🎄❄️ <b>THE BREAK HAS STARTED!</b>\n\n📣 From today until 17 January there are no classes — so no timetable and no reminders.\n\n🤝 The deal: you don't bother me, and I won't bother you. Ask for the timetable and I'll say \"Go and rest!\" 😴\n\nNow and then I'll send a light joke or a warm word 🙂 If you'd rather not, switch it off with the button below.\n\nEverything is back from 18 January. Enjoy your rest! 🛌🍊",
 ];
+// ---- 21 December, 09:00: the "everybody was resting in this city, except this one person" trend
+const TREND_GROUP = [
+  "🤫 Bu shaharda hamma dam olardi...\nbitta bu odamdan tashqari 👀\n\nHus hus hus... 🤫\nHus hus hus...\n\nDam olingeeeeee! 😴🛌\n\n❓ Guruhda kim hali ham dam olmay, kitob ochib o'tiribdi? Tan oling 😄",
+  "🤫 В этом городе все отдыхали...\nкроме одного человека 👀\n\nТссс, тссс, тссс... 🤫\nТссс, тссс, тссс...\n\nОтдыхайтеееее! 😴🛌\n\n❓ Кто в группе до сих пор не отдыхает, а сидит с книжкой? Признавайтесь 😄",
+  "🤫 Everyone in this city was resting...\nexcept this one person 👀\n\nShh shh shh... 🤫\nShh shh shh...\n\nGo and resttttt! 😴🛌\n\n❓ Who in the group is still not resting and sitting with a book? Confess 😄",
+];
+const TREND_PRIVATE = [
+  "🤫 Bu shaharda hamma dam olardi...\nbitta bu odamdan tashqari 👀\n\nHus hus hus... 🤫\nHus hus hus...\n\nDam olingeeeeee! 😴🛌",
+  "🤫 В этом городе все отдыхали...\nкроме одного человека 👀\n\nТссс, тссс, тссс... 🤫\nТссс, тссс, тссс...\n\nОтдыхайтеееее! 😴🛌",
+  "🤫 Everyone in this city was resting...\nexcept this one person 👀\n\nShh shh shh... 🤫\nShh shh shh...\n\nGo and resttttt! 😴🛌",
+];
 // ---- day 27: the night before the classes
 const LAST_GROUP = [
   "🔔 Ertaga darslar boshlanadi! Jadval tayyor, bugun erta uxlang — ertaga dars oldidan har gal 11 daqiqa oldin eslatib turaman. Yaxshi semestr! 🚀",
@@ -114,15 +125,15 @@ export const holidayKeyboard = (lang, off = false) => ({ inline_keyboard: [[{ te
  */
 export function holidayText(idx, lang, group) {
   if (idx === -1) return pick(group ? ANNOUNCE_GROUP : ANNOUNCE_PRIVATE, lang);
-  if (idx === 0) return null; // 21 December itself: the announcement went out the evening before
+  if (idx === 0) return pick(group ? TREND_GROUP : TREND_PRIVATE, lang); // 21 December: the trend line (the announcement went out the evening before)
   if (idx === HOLIDAY_DAYS - 1) return pick(group ? LAST_GROUP : LAST_PRIVATE, lang);
   const e = (group ? GROUP : PERSONAL)[idx - 1];
   return e ? pick(e, lang) : null;
 }
 /** Minutes after midnight (Tashkent) a day's message goes out: the announcement for everybody at 09:00, then private 10:00 / groups 18:00. */
-export const holidayAt = (idx, group) => (idx === -1 ? 0 : group ? 18 * 60 : 10 * 60);
+export const holidayAt = (idx, group) => (idx === -1 ? 0 : idx === 0 ? 9 * 60 : group ? 18 * 60 : 10 * 60);
 /** Teachers (private chats) get the announcement and the last-day line only — the daily lines are written for students. */
-export const holidayForTeacher = (idx) => idx === -1 || idx === HOLIDAY_DAYS - 1;
+export const holidayForTeacher = (idx) => idx === -1 || idx === 0 || idx === HOLIDAY_DAYS - 1;
 export const holidayLists = { GROUP, PERSONAL, ANNOUNCE_GROUP, ANNOUNCE_PRIVATE, LAST_GROUP };
 
 // ---- during the break the bot politely refuses to show timetables (until 13 January, so the first days of the new term can be checked)
@@ -131,6 +142,7 @@ export const REST_FROM = '2026-12-20'; // the break already counts as started on
 export const holidayRest = (day) => day >= REST_FROM && day <= REST_TO;
 // 1st–3rd request of the day: a joking "go and rest"; from the 4th: the bot is tired too; after MAX it stays silent
 const REST_LIGHT = [
+  ["🤫 Bu shaharda hamma dam olardi, bitta bu odamdan tashqari... Hus hus hus! Dam olingeeeeee 😴", "🤫 В этом городе все отдыхали, кроме одного человека... Тссс, тссс, тссс! Отдыхайтеееее 😴", "🤫 Everyone in this city was resting, except this one person... Shh shh shh! Go and resttttt 😴"],
   ["😴 Dam olsangizchi! Kanikul — 13-yanvargacha jadval yo'q. Choy iching, miyangizga dam bering ☕", "😴 Отдохните же! Каникулы — до 13 января расписания нет. Выпейте чаю, дайте мозгу отдохнуть ☕", "😴 Go and rest! It's the break — no timetable until 13 January. Have some tea, let your brain relax ☕"],
   ["🛌 Jadvalmi? Hozir faqat bitta jadval bor: uxlash — yeyish — yana uxlash. 13-yanvargacha shunday 😄", "🛌 Расписание? Сейчас оно одно: спать — есть — снова спать. До 13 января так 😄", "🛌 A timetable? There is only one right now: sleep — eat — sleep again. Until 13 January 😄"],
   ["🏖 Kanikulda dars so'rash — bu jinoyat emas, lekin g'alati 😄 Dam oling, 13-yanvardan keyin gaplashamiz!", "🏖 Спрашивать пары на каникулах — не преступление, но странно 😄 Отдыхайте, после 13 января поговорим!", "🏖 Asking for classes on a break isn't a crime, but it's weird 😄 Rest up, we'll talk after 13 January!"],
@@ -141,6 +153,7 @@ const REST_LIGHT = [
   ["☃️ Tashqarida qor, ichkarida choy, jadval esa ta'tilda. 13-yanvargacha hech narsa so'ramang 😄", "☃️ На улице снег, дома чай, а расписание в отпуске. До 13 января ничего не спрашивайте 😄", "☃️ Snow outside, tea inside, and the timetable is on vacation. Ask nothing until 13 January 😄"],
 ];
 const REST_TIRED = [
+  ["👀 Yana sen... Bu shaharda hamma dam olyapti, faqat sen jadval so'rayapsan. Hus hus hus! Dam olingeeeeee 🤫", "👀 Опять вы... В этом городе все отдыхают, только вы спрашиваете расписание. Тссс! Отдыхайтеееее 🤫", "👀 You again... everyone in this city is resting, only you keep asking for the timetable. Shh! Go and resttttt 🤫"],
   ["😮‍💨 Bo'ldi-da, bir kunda necha marta so'raysiz? Menga ham dam berasizmi? 😄 13-yanvargacha jadval yo'q!", "😮‍💨 Ну сколько можно за день? Дайте и мне отдохнуть 😄 До 13 января расписания нет!", "😮‍💨 Come on, how many times a day? Let me rest too 😄 No timetable until 13 January!"],
   ["🥱 Men ham charchadim... Menga ham dam olishga ruxsat bering, iltimos 🙏", "🥱 Я тоже устал... Разрешите и мне отдохнуть, пожалуйста 🙏", "🥱 I'm tired too... please let me rest as well 🙏"],
   ["🙈 Eshitmayapman, ko'rmayapman, jadval ham yo'q. Bot ham kanikulda!", "🙈 Не слышу, не вижу, расписания нет. Бот тоже на каникулах!", "🙈 I can't hear, I can't see, and there's no timetable. The bot is on break too!"],
