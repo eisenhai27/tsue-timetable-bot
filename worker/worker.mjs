@@ -26,7 +26,7 @@ import {
 import { ft, fmtFriends, FRIENDS_MAX } from '../src/friends.mjs';
 import { prettyBody } from '../src/pretty.mjs';
 import { approveAt, banAt, cleanTaskText, hideAt, lessonDates, nextLessons, subjectKey, subjectsOf, taskState, taskTx, validDay, TASKS_PER_DAY, TASK_KEEP_DAYS, TASK_HORIZON } from '../src/tasks.mjs';
-import { holidayKeyboard } from '../src/holiday.mjs';
+import { holidayKeyboard, holidayRest, holidayRestText } from '../src/holiday.mjs';
 import { lw as lessonWords, voteRow, jokeId, tasteOf, applyVote, nextJoke, jokeList, jokePool, jokeText, jokeHtml, isTeacherKey, paragraphs, lessonRunPlan, clock } from '../src/lessons.mjs';
 
 const PAGE = 36; // groups per page in the picker (3 columns × 12 rows); bigger courses are split by direction first
@@ -2180,6 +2180,7 @@ async function friendsView(env, row, page = 0, onlyFree = false) {
   return { text: v.text, reply_markup: { inline_keyboard: kb } };
 }
 async function showFriends(env, chatId, row, from) {
+  if (holidayRest(ymd(tashkentNow()))) return send(env, chatId, holidayRestText(row.lang));
   await noteName(env, row, from);
   const v = await friendsView(env, row);
   return send(env, chatId, v.text, { reply_markup: v.reply_markup });
@@ -2416,6 +2417,7 @@ async function onMyChatMember(env, upd) {
 
 async function sendSchedule(env, chatId, row, what) {
   const L = tr(row.lang);
+  if (holidayRest(ymd(tashkentNow()))) return send(env, chatId, holidayRestText(row.lang)); // winter break: "go and rest"
   let index, group;
   try {
     [index, group] = await Promise.all([getIndex(env), getEntity(env, row)]);
@@ -2743,6 +2745,7 @@ async function whereList(env, chatId, lang, row, kind, messageId, replyTo) {
 
 /** Type a surname → the answer straight away when one teacher matches, otherwise buttons to pick from (my own teachers first). */
 async function whereSearch(env, chatId, lang, query, kind, row) {
+  if (holidayRest(ymd(tashkentNow()))) return send(env, chatId, holidayRestText(lang));
   const L = tr(lang);
   const q = normT(query);
   if (q.length < 2) return send(env, chatId, L.whereNone);
