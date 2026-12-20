@@ -381,7 +381,7 @@ async function getEntity(env, row) {
 let schemaReady = false;
 // Bump when the tables/columns below change. A fresh Worker instance (~900 a day) then only reads this one row instead of
 // re-checking every table — that check used to be more than half of all the database reads.
-const SCHEMA_VERSION = '2026-12-20a';
+const SCHEMA_VERSION = '2026-12-20b';
 async function db(env) {
   if (!schemaReady) {
     try {
@@ -556,6 +556,9 @@ async function db(env) {
     // hol = the winter-break messages (a daily topic / line) are on, hol_day = the Tashkent date of the last one this chat got
     if (!cols.some((c) => c.name === 'hol')) await addColumn('ALTER TABLE chats ADD COLUMN hol INTEGER NOT NULL DEFAULT 1');
     if (!cols.some((c) => c.name === 'hol_day')) await addColumn('ALTER TABLE chats ADD COLUMN hol_day TEXT');
+    // rest_n / rest_day = how many times this chat asked for a timetable during the break today (the bot answers with a joke, then gets "tired")
+    if (!cols.some((c) => c.name === 'rest_n')) await addColumn('ALTER TABLE chats ADD COLUMN rest_n INTEGER NOT NULL DEFAULT 0');
+    if (!cols.some((c) => c.name === 'rest_day')) await addColumn('ALTER TABLE chats ADD COLUMN rest_day TEXT');
     // lr_tag = the last lesson reminder this chat got ('YYYY-MM-DD:start'), de_day = the day of its last end-of-day message:
     // claimed right in the chat's own row (one write per message, nothing to clean up later)
     if (!cols.some((c) => c.name === 'lr_tag')) await addColumn('ALTER TABLE chats ADD COLUMN lr_tag TEXT');
@@ -2180,7 +2183,7 @@ async function friendsView(env, row, page = 0, onlyFree = false) {
   return { text: v.text, reply_markup: { inline_keyboard: kb } };
 }
 async function showFriends(env, chatId, row, from) {
-  if (holidayRest(ymd(tashkentNow()))) return send(env, chatId, holidayRestText(row.lang));
+  if (holidayRest(ymd(tashkentNow()))) return sendRest(env, chatId, row.lang);
   await noteName(env, row, from);
   const v = await friendsView(env, row);
   return send(env, chatId, v.text, { reply_markup: v.reply_markup });
@@ -2415,9 +2418,17 @@ async function onMyChatMember(env, upd) {
 
 // ---------------------------------------------------------------- schedule output
 
+/** Winter break: a timetable was asked for → a joking "go and rest"; after 3 asks in a day the bot is "tired", after REST_MAX silent. */
+async function sendRest(env, chatId, lang) {
+  const today = ymd(tashkentNow());
+  const r = await (await db(env)).prepare('UPDATE chats SET rest_n = CASE WHEN rest_day = ? THEN rest_n + 1 ELSE 1 END, rest_day = ? WHERE chat_id = ? RETURNING rest_n').bind(today, today, chatId).first();
+  const text = holidayRestText(lang, r?.rest_n || 1, chatId);
+  if (text) return send(env, chatId, text);
+}
+
 async function sendSchedule(env, chatId, row, what) {
   const L = tr(row.lang);
-  if (holidayRest(ymd(tashkentNow()))) return send(env, chatId, holidayRestText(row.lang)); // winter break: "go and rest"
+  if (holidayRest(ymd(tashkentNow()))) return sendRest(env, chatId, row.lang); // winter break: "go and rest"
   let index, group;
   try {
     [index, group] = await Promise.all([getIndex(env), getEntity(env, row)]);
@@ -2745,7 +2756,7 @@ async function whereList(env, chatId, lang, row, kind, messageId, replyTo) {
 
 /** Type a surname → the answer straight away when one teacher matches, otherwise buttons to pick from (my own teachers first). */
 async function whereSearch(env, chatId, lang, query, kind, row) {
-  if (holidayRest(ymd(tashkentNow()))) return send(env, chatId, holidayRestText(lang));
+  if (holidayRest(ymd(tashkentNow()))) return sendRest(env, chatId, lang);
   const L = tr(lang);
   const q = normT(query);
   if (q.length < 2) return send(env, chatId, L.whereNone);
