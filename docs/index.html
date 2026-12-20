@@ -446,6 +446,10 @@ html.dark .row .ri{color:#7FB3F5}
 </style>
 </head>
 <body>
+<div id="holiday-banner" hidden style="margin:10px auto 0;max-width:640px;padding:10px 14px;border-radius:14px;background:rgba(120,160,255,.14);font:600 14px/1.4 system-ui,sans-serif;text-align:center"></div>
+<script>
+(function(){try{var d=new Date(Date.now()+5*36e5).toISOString().slice(0,10);if(d>='2026-12-21'&&d<='2027-01-17'){var l=(navigator.language||'uz').slice(0,2),t={ru:'🎄 Каникулы: 21 декабря — 17 января. Расписание вернётся 18 января.',en:'🎄 Winter break: 21 December – 17 January. Classes are back on 18 January.'}[l]||'🎄 Kanikul: 21-dekabr — 17-yanvar. Darslar 18-yanvardan boshlanadi.',e=document.getElementById('holiday-banner');e.textContent=t;e.hidden=false}}catch(_){}})();
+</script>
 <div id="app"></div>
 <nav class="nav"><div class="wrap">
   <button data-tab="tt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="4"/><path d="M8 3v4M16 3v4M3 10h18M8 14h3M13 14h3M8 17h3"/></svg><span data-t="navTT"></span></button>
