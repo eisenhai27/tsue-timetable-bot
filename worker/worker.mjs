@@ -980,7 +980,7 @@ async function onInternal(request, url, env) {
       binds.push(day);
     }
     const { results } = await D
-      .prepare(`SELECT chat_id, kind, role, group_id, lang, lr, de, lri, jl, jd FROM chats WHERE ${mode === 'everyone' ? "(group_id IS NOT NULL OR kind = 'private')" : 'group_id IS NOT NULL'} ${filter} AND chat_id > ? ORDER BY chat_id LIMIT ?`)
+      .prepare(`SELECT chat_id, kind, role, group_id, lang, lr, de, lri, jl, jd FROM chats WHERE ${mode === 'everyone' || mode === 'holiday' ? "(group_id IS NOT NULL OR kind = 'private')" : 'group_id IS NOT NULL'} ${filter} AND chat_id > ? ORDER BY chat_id LIMIT ?`)
       .bind(...binds, after, limit)
       .all();
     return json({ rows: results, next: results.length === limit ? results[results.length - 1].chat_id : null });
