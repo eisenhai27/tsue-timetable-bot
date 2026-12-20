@@ -3,10 +3,10 @@
 import { addDays, ymd } from './shared.mjs';
 
 export const HOLIDAY_FROM = '2026-12-21'; // first day of the break
-export const HOLIDAY_TO = '2027-01-16'; // last day of the break (classes start on the 17th)
-export const HOLIDAY_DAYS = 27;
+export const HOLIDAY_TO = '2027-01-17'; // last day of the break (classes start on the 18th)
+export const HOLIDAY_DAYS = 28;
 
-/** 0…26 for a day inside the break, else -1. 'day' = 'YYYY-MM-DD' (a Tashkent date). */
+/** 0…27 for a day inside the break, else -1. 'day' = 'YYYY-MM-DD' (a Tashkent date). */
 export function holidayIndex(day) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(day)) || day < HOLIDAY_FROM || day > HOLIDAY_TO) return -1;
   return Math.round((Date.parse(day + 'T00:00:00Z') - Date.parse(HOLIDAY_FROM + 'T00:00:00Z')) / 864e5);
@@ -21,16 +21,16 @@ const pick = (entry, lang) => entry[{ uz: 0, ru: 1, en: 2 }[L(lang)]];
 
 // ---- day 0: the announcement (everyone, 21 December)
 const ANNOUNCE_GROUP = [
-  "🎄 <b>Kanikul boshlandi!</b>\n\n21-dekabrdan 16-yanvargacha dars yo'q. Shu kunlarda dars jadvali va eslatmalarni yubormayman, 17-yanvarda yana ish boshlayman.\n\nO'rniga har kuni guruhga bitta suhbat mavzusi tashlayman — javob yozishni unutmang 😄",
-  "🎄 <b>Начались каникулы!</b>\n\nС 21 декабря по 16 января занятий нет. В эти дни я не присылаю расписание и напоминания, а 17 января снова берусь за работу.\n\nВместо этого каждый день буду бросать в группу тему для разговора — не забывайте отвечать 😄",
-  "🎄 <b>Winter break has started!</b>\n\nThere are no classes from 21 December to 16 January. I won't send the timetable or reminders until then, and I'm back on 17 January.\n\nInstead, I'll drop one conversation topic into the group every day — don't forget to answer 😄",
+  "🎄 <b>Kanikul boshlandi!</b>\n\n21-dekabrdan 17-yanvargacha dars yo'q. Shu kunlarda dars jadvali va eslatmalarni yubormayman, 18-yanvarda yana ish boshlayman.\n\nO'rniga har kuni guruhga bitta suhbat mavzusi tashlayman — javob yozishni unutmang 😄",
+  "🎄 <b>Начались каникулы!</b>\n\nС 21 декабря по 17 января занятий нет. В эти дни я не присылаю расписание и напоминания, а 18 января снова берусь за работу.\n\nВместо этого каждый день буду бросать в группу тему для разговора — не забывайте отвечать 😄",
+  "🎄 <b>Winter break has started!</b>\n\nThere are no classes from 21 December to 17 January. I won't send the timetable or reminders until then, and I'm back on 18 January.\n\nInstead, I'll drop one conversation topic into the group every day — don't forget to answer 😄",
 ];
 const ANNOUNCE_PRIVATE = [
-  "🎄 <b>Kanikul boshlandi!</b>\n\n21-dekabrdan 16-yanvargacha dars yo'q — shu kunlarda dars eslatmalarini yubormayman, 17-yanvarda yana ish boshlayman.\n\nO'rniga ba'zan yengil gap-hazil yozib turaman 🙂 Xohlamasangiz, pastdagi tugma bilan o'chirib qo'yishingiz mumkin.",
-  "🎄 <b>Начались каникулы!</b>\n\nС 21 декабря по 16 января занятий нет — напоминаний о парах не будет, а 17 января я снова в деле.\n\nА пока иногда буду присылать лёгкие шутки и тёплые слова 🙂 Если не хотите, выключите кнопкой ниже.",
-  "🎄 <b>Winter break has started!</b>\n\nNo classes from 21 December to 16 January, so no class reminders — I'm back on 17 January.\n\nUntil then I'll send a light joke or a warm word now and then 🙂 If you'd rather not, switch it off with the button below.",
+  "🎄 <b>Kanikul boshlandi!</b>\n\n21-dekabrdan 17-yanvargacha dars yo'q — shu kunlarda dars eslatmalarini yubormayman, 18-yanvarda yana ish boshlayman.\n\nO'rniga ba'zan yengil gap-hazil yozib turaman 🙂 Xohlamasangiz, pastdagi tugma bilan o'chirib qo'yishingiz mumkin.",
+  "🎄 <b>Начались каникулы!</b>\n\nС 21 декабря по 17 января занятий нет — напоминаний о парах не будет, а 18 января я снова в деле.\n\nА пока иногда буду присылать лёгкие шутки и тёплые слова 🙂 Если не хотите, выключите кнопкой ниже.",
+  "🎄 <b>Winter break has started!</b>\n\nNo classes from 21 December to 17 January, so no class reminders — I'm back on 18 January.\n\nUntil then I'll send a light joke or a warm word now and then 🙂 If you'd rather not, switch it off with the button below.",
 ];
-// ---- day 26: the night before the classes
+// ---- day 27: the night before the classes
 const LAST_GROUP = [
   "🔔 Ertaga darslar boshlanadi! Jadval tayyor, bugun erta uxlang — ertaga dars oldidan har gal 11 daqiqa oldin eslatib turaman. Yaxshi semestr! 🚀",
   "🔔 Завтра начинаются занятия! Расписание готово, сегодня ложитесь пораньше — перед каждой парой, как обычно, напомню за 11 минут. Хорошего семестра! 🚀",
@@ -38,7 +38,7 @@ const LAST_GROUP = [
 ];
 const LAST_PRIVATE = LAST_GROUP;
 
-// ---- groups: one topic a day (days 1…25)
+// ---- groups: one topic a day (days 1…26)
 const GROUP = [
   ["☕ Kanikulning birinchi kuni! Ma'lumot: odam miyasi tana og'irligining atigi 2% ini tashkil qiladi, lekin energiyaning taxminan 20% ini sarflaydi. Demak, kanikulda miyaga ham dam kerak 😄\n\n❓ Qani, kim nima qilayapti? Ertalab soat nechada turdingiz?", "☕ Первый день каникул! Факт: мозг — это около 2% массы тела, но он тратит примерно 20% энергии. Так что на каникулах мозгу тоже нужен отдых 😄\n\n❓ Ну-ка, кто чем занят? Во сколько сегодня встали?", "☕ First day of the break! Fact: the brain is about 2% of your body weight but burns roughly 20% of your energy. So it deserves a rest too 😄\n\n❓ So, what is everyone up to? What time did you wake up?"],
   ["🍯 Qiziq fakt: asal deyarli buzilmaydi — Misr qabrlaridan 3000 yillik asal topilgan va u hali ham yeyishga yaroqli bo'lgan.\n\n❓ Kanikulda sizning \"hech qachon buzilmaydigan\" sevimli taomingiz nima?", "🍯 Интересный факт: мёд почти не портится — в египетских гробницах находили мёд возрастом около 3000 лет, и он оставался съедобным.\n\n❓ А какое у вас любимое блюдо на каникулах, которое «никогда не портится»?", "🍯 Fun fact: honey almost never spoils — 3,000-year-old honey has been found in Egyptian tombs and it was still edible.\n\n❓ What is your favourite break-time food that never goes bad?"],
@@ -65,9 +65,10 @@ const GROUP = [
   ["🎶 Qiziq fakt: sevimli qo'shiq eshitganda miya dopamin ajratadi — xuddi mazali taom yeyotgandagi kabi.\n\n❓ Bugun qaysi qo'shiq kayfiyatingizni belgilaydi? Guruhga bitta qo'shiq nomini tashlang 🎧", "🎶 Интересный факт: когда мы слушаем любимую песню, мозг выделяет дофамин — как при вкусной еде.\n\n❓ Какая песня сегодня задаёт ваше настроение? Бросьте в группу название одной песни 🎧", "🎶 Fun fact: when you hear a favourite song your brain releases dopamine — just like when eating something tasty.\n\n❓ Which song sets your mood today? Drop one song title into the group 🎧"],
   ["🇺🇿 Bugun Vatan himoyachilari kuni! O'zbekiston Qurolli Kuchlari 1992-yil 14-yanvarda tashkil etilgan.\n\n❓ Ota, aka-uka va yaqinlaringizni tabriklang — qanday iliq gap aytdingiz?", "🇺🇿 Сегодня День защитников Родины! Вооружённые силы Узбекистана были созданы 14 января 1992 года.\n\n❓ Поздравьте отца, братьев и близких — какие тёплые слова вы им сказали?", "🇺🇿 Today is Defenders of the Homeland Day! Uzbekistan's Armed Forces were founded on 14 January 1992.\n\n❓ Congratulate your father, brothers and loved ones — what warm words did you tell them?"],
   ["🚄 Qiziq fakt: Afrosiyob tezyurar poyezdi soatiga 250 km gacha tezlikda yuradi — Toshkentdan Samarqandga taxminan 2 soat 10 daqiqada yetadi.\n\n❓ Universitetga qaytish rejangiz bormi? Qachon va nima bilan yo'lga chiqasiz?", "🚄 Интересный факт: скоростной поезд «Афросиаб» развивает до 250 км/ч и доезжает от Ташкента до Самарканда примерно за 2 часа 10 минут.\n\n❓ Есть ли у вас план возвращения в университет? Когда и на чём поедете?", "🚄 Fun fact: the Afrosiyob high-speed train reaches up to 250 km/h and covers Tashkent–Samarkand in about 2 hours 10 minutes.\n\n❓ Do you have a plan to return to university? When and how will you travel?"],
+  ["📅 Qiziq fakt: \"universitet\" so'zi lotincha universitas — \"jamoa, birlashma\" degan ma'noni anglatadi. Ya'ni siz jamoasiz 💛\n\n❓ Dars 18-yanvardan! Qaysi darsga birinchi borishdan quvonasiz yoki qo'rqasiz? 😄", "📅 Интересный факт: слово «университет» происходит от латинского universitas — «сообщество, объединение». То есть вы — команда 💛\n\n❓ Занятия с 18 января! К какому занятию идти первым вы рады или боитесь? 😄", "📅 Fun fact: the word \"university\" comes from the Latin universitas, meaning \"community\". So you are a team 💛\n\n❓ Classes start on 18 January! Which class are you happiest or most afraid to go to first? 😄"],
 ];
 
-// ---- everybody else (private chats): a light line a day (days 1…25)
+// ---- everybody else (private chats): a light line a day (days 1…26)
 const PERSONAL = [
   ["😴 Kanikulning birinchi ertalabi. Budilnik bugun: «Dam oling, men ham dam olaman.»", '😴 Первое утро каникул. Будильник сегодня говорит: «Отдыхай, я тоже отдыхаю».', '😴 First morning of the break. The alarm today says: "Rest, I\'m resting too."'],
   ["☕ Kanikul qoidasi №1: choy sovib qolsa ham, hech kim sizni ayblamaydi.", '☕ Правило каникул №1: даже если чай остыл, никто вас не осудит.', "☕ Break rule #1: even if your tea goes cold, nobody will blame you."],
@@ -94,9 +95,10 @@ const PERSONAL = [
   ["🎧 Bugun yoqimli bitta qo'shiq eshiting — kayfiyat o'zi ko'tariladi.", '🎧 Послушайте сегодня одну приятную песню — настроение поднимется само.', '🎧 Listen to one lovely song today — your mood will lift by itself.'],
   ["🇺🇿 Bugun Vatan himoyachilari kuni. Yaqinlaringizga iliq so'z aytishni unutmang!", '🇺🇿 Сегодня День защитников Родины. Не забудьте сказать близким тёплое слово!', '🇺🇿 Today is Defenders of the Homeland Day. Do not forget a warm word for your loved ones!'],
   ["🧳 Sumka tayyormi? Charger, daftar, qalam — va yaxshi kayfiyat. Hammasi yetarli 😉", '🧳 Сумка собрана? Зарядка, тетрадь, ручка — и хорошее настроение. Этого достаточно 😉', '🧳 Bag packed? Charger, notebook, pen — and a good mood. That is enough 😉'],
+  ["📅 Yangi semestr yaqin. Bir nafas oling — siz bunga tayyorsiz, biz ham 🚀", '📅 Новый семестр уже близко. Вдохните глубже — вы готовы, и мы тоже 🚀', '📅 The new term is near. Take a breath — you are ready, and so are we 🚀'],
 ];
 
-if (GROUP.length !== HOLIDAY_DAYS - 2 || PERSONAL.length !== HOLIDAY_DAYS - 2) throw new Error('holiday: lists must have one entry for each of days 1…25');
+if (GROUP.length !== HOLIDAY_DAYS - 2 || PERSONAL.length !== HOLIDAY_DAYS - 2) throw new Error('holiday: lists must have one entry for each of days 1…26');
 
 const BTN = {
   uz: { off: "🔕 Kanikul gaplarini o'chirish", on: "✅ O'chirildi · qayta yoqish" },
@@ -107,7 +109,7 @@ const BTN = {
 export const holidayKeyboard = (lang, off = false) => ({ inline_keyboard: [[{ text: off ? BTN[L(lang)].on : BTN[L(lang)].off, callback_data: off ? 'hol:on' : 'hol:off' }]] });
 
 /**
- * The text for day 'idx' (0…26). group = a group chat, else a private chat. Day 0 = the announcement, day 26 = "classes tomorrow".
+ * The text for day 'idx' (0…27). group = a group chat, else a private chat. Day 0 = the announcement, day 27 = "classes tomorrow".
  */
 export function holidayText(idx, lang, group) {
   if (idx === 0) return pick(group ? ANNOUNCE_GROUP : ANNOUNCE_PRIVATE, lang);
