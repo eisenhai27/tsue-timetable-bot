@@ -26,6 +26,7 @@ import {
 import { ft, fmtFriends, FRIENDS_MAX } from '../src/friends.mjs';
 import { prettyBody } from '../src/pretty.mjs';
 import { approveAt, banAt, cleanTaskText, hideAt, lessonDates, nextLessons, subjectKey, subjectsOf, taskState, taskTx, validDay, TASKS_PER_DAY, TASK_KEEP_DAYS, TASK_HORIZON } from '../src/tasks.mjs';
+import { holidayKeyboard } from '../src/holiday.mjs';
 import { lw as lessonWords, voteRow, jokeId, tasteOf, applyVote, nextJoke, jokeList, jokePool, jokeText, jokeHtml, isTeacherKey, paragraphs, lessonRunPlan, clock } from '../src/lessons.mjs';
 
 const PAGE = 36; // groups per page in the picker (3 columns × 12 rows); bigger courses are split by direction first
@@ -380,7 +381,7 @@ async function getEntity(env, row) {
 let schemaReady = false;
 // Bump when the tables/columns below change. A fresh Worker instance (~900 a day) then only reads this one row instead of
 // re-checking every table — that check used to be more than half of all the database reads.
-const SCHEMA_VERSION = '2026-12-02a';
+const SCHEMA_VERSION = '2026-12-20a';
 async function db(env) {
   if (!schemaReady) {
     try {
@@ -552,6 +553,9 @@ async function db(env) {
     // jl / jd = ids of the reminder lines the person 👍-ed / 👎-ed (comma separated, newest last); a 👎 line is never sent to them again
     if (!cols.some((c) => c.name === 'jl')) await addColumn("ALTER TABLE chats ADD COLUMN jl TEXT NOT NULL DEFAULT ''");
     if (!cols.some((c) => c.name === 'jd')) await addColumn("ALTER TABLE chats ADD COLUMN jd TEXT NOT NULL DEFAULT ''");
+    // hol = the winter-break messages (a daily topic / line) are on, hol_day = the Tashkent date of the last one this chat got
+    if (!cols.some((c) => c.name === 'hol')) await addColumn('ALTER TABLE chats ADD COLUMN hol INTEGER NOT NULL DEFAULT 1');
+    if (!cols.some((c) => c.name === 'hol_day')) await addColumn('ALTER TABLE chats ADD COLUMN hol_day TEXT');
     // lr_tag = the last lesson reminder this chat got ('YYYY-MM-DD:start'), de_day = the day of its last end-of-day message:
     // claimed right in the chat's own row (one write per message, nothing to clean up later)
     if (!cols.some((c) => c.name === 'lr_tag')) await addColumn('ALTER TABLE chats ADD COLUMN lr_tag TEXT');
@@ -956,7 +960,7 @@ async function onInternal(request, url, env) {
     // 'all' = every chat with a group set, regardless of the alerts/weekly toggles (used for admin broadcasts)
     // 'everyone' = like 'all', plus the private chats that never picked a group (people who started the bot but could not find theirs)
     // 'tomorrow' = the daily reminder: chats whose own time (remind_at) lies in (from, to] — or everyone who has it on when no window is given
-    let filter = mode === 'all' || mode === 'everyone' ? '' : mode === 'lessons' ? "AND kind = 'private' AND (lr = 1 OR de = 1)" : `AND ${mode === 'weekly' ? 'weekly' : 'alerts'} = 1`;
+    let filter = mode === 'all' || mode === 'everyone' ? '' : mode === 'holiday' ? 'AND hol = 1' : mode === 'lessons' ? "AND kind = 'private' AND (lr = 1 OR de = 1)" : `AND ${mode === 'weekly' ? 'weekly' : 'alerts'} = 1`;
     const binds = [];
     if (mode === 'tomorrow') {
       filter = 'AND remind_at >= 0';
@@ -967,8 +971,8 @@ async function onInternal(request, url, env) {
     }
     // day=YYYY-MM-DD → leave out the chats that already got this message on that day (see /internal/claim)
     const day = url.searchParams.get('day');
-    if (day && /^\d{4}-\d{2}-\d{2}$/.test(day) && (mode === 'tomorrow' || mode === 'weekly')) {
-      const col = mode === 'weekly' ? 'sent_wk' : 'sent_tmr';
+    if (day && /^\d{4}-\d{2}-\d{2}$/.test(day) && (mode === 'tomorrow' || mode === 'weekly' || mode === 'holiday')) {
+      const col = mode === 'weekly' ? 'sent_wk' : mode === 'holiday' ? 'hol_day' : 'sent_tmr';
       filter += ` AND (${col} IS NULL OR ${col} != ?)`;
       binds.push(day);
     }
@@ -983,7 +987,7 @@ async function onInternal(request, url, env) {
   // /internal/unclaim gives a claim back when the send failed for a reason worth retrying.
   if ((url.pathname === '/internal/claim' || url.pathname === '/internal/unclaim') && request.method === 'POST') {
     const body = await request.json().catch(() => null);
-    const col = body?.kind === 'wk' ? 'sent_wk' : body?.kind === 'tmr' ? 'sent_tmr' : null;
+    const col = body?.kind === 'wk' ? 'sent_wk' : body?.kind === 'tmr' ? 'sent_tmr' : body?.kind === 'hol' ? 'hol_day' : null;
     const ids = Array.isArray(body?.ids) ? body.ids.filter((x) => Number.isSafeInteger(x)).slice(0, 5000) : [];
     if (!col || !/^\d{4}-\d{2}-\d{2}$/.test(String(body?.day)) || !ids.length) return json({ error: 'bad request' }, 400);
     const claiming = url.pathname === '/internal/claim';
@@ -2984,13 +2988,18 @@ async function onCallback(env, cb) {
       return tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: uid === 0 ? L.onlyAdmins : L.notYourMenu, show_alert: true });
     }
   }
-  if (isGroupChat && (kind === 's' || kind === 'lang' || kind === 'rt') && !(await isAdmin(env, chatId, cb))) {
+  if (isGroupChat && (kind === 's' || kind === 'lang' || kind === 'rt' || kind === 'hol') && !(await isAdmin(env, chatId, cb))) {
     return tg(env, 'answerCallbackQuery', { callback_query_id: cb.id, text: L.onlyAdmins, show_alert: true });
   }
   tg(env, 'answerCallbackQuery', { callback_query_id: cb.id }); // stop the loading spinner (no need to wait)
   // the same "choose" button tapped twice within a few seconds: the first tap already did everything (and sent the follow-up messages)
   if ((kind === 'g' || kind === 'tp') && repeatedTap(chatId, msg.message_id, cb.data)) return;
   if (kind === 'lr' || kind === 'de' || kind === 'jk' || kind === 'jr') return onEphemeralButton(env, cb, row, parts);
+  if (kind === 'hol') { // the button under a winter-break message: switch these messages off / back on for this chat
+    const on = parts[1] === 'on';
+    await updateChat(env, chatId, { hol: on ? 1 : 0 });
+    return tg(env, 'editMessageReplyMarkup', { chat_id: chatId, message_id: msg.message_id, reply_markup: holidayKeyboard(lang, !on) });
+  }
   if (kind === 'fr' && !isGroupChat) return onFriendButton(env, cb, row, parts);
   if (kind === 'adm') {
     if (isAdminChat(env, chatId)) await sendStats(env, chatId, msg.message_id); // refresh — admin's own chat only
