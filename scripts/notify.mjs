@@ -18,7 +18,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { prettyBody } from '../src/pretty.mjs';
 import { tasteOf, daySlots, continuesPrevious, staysInRoom, pickReminderJoke, pickDayEndJoke, fmtLessonReminder, fmtDayEnd, ephemeralKeyboard, jokeText, LR_BEFORE, LR_DELETE_AFTER_START, DE_DELETE_AFTER } from '../src/lessons.mjs';
-import { holidayIndex, holidayQuiet, holidayText, holidayAt, holidayForTeacher, holidayKeyboard } from '../src/holiday.mjs';
+import { ANNOUNCE_DAY, holidayIndex, holidayQuiet, holidayText, holidayAt, holidayForTeacher, holidayKeyboard } from '../src/holiday.mjs';
 import { fmtTodayLeft, fmtChanges, fmtWeek, fmtWeekCaption, fmtTomorrow, fmtTomorrowFull, setSubjects, tr, tashkentNow, addDays, mondayOf, weekday, ymd, weekImgPath, noTimetable, bcMessage, parseSubject } from '../src/shared.mjs';
 
 const { BOT_TOKEN, WORKER_URL, ADMIN_KEY } = process.env;
@@ -435,8 +435,9 @@ async function paced(list, fn) {
  * Returns how many were sent.
  */
 async function sendHoliday(today, nowMin) {
-  const idx = holidayIndex(today);
-  if (idx < 0) return 0;
+  const idx = today === ANNOUNCE_DAY ? -1 : holidayIndex(today); // -1 = the announcement, the evening before the break
+  if (idx === -1 && today !== ANNOUNCE_DAY) return 0;
+  if (idx >= 0 && !holidayText(idx, 'uz', true)) return 0; // a day without a message (21 December)
   let n = 0;
   for await (const page of subscriberPages('holiday', `&day=${today}`)) {
     const todo = page.filter((s) => {
