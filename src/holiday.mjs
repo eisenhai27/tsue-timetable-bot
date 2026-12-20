@@ -19,16 +19,17 @@ export const holidayDate = (i) => ymd(addDays(new Date(HOLIDAY_FROM + 'T00:00:00
 const L = (lang) => (lang === 'ru' || lang === 'en' ? lang : 'uz');
 const pick = (entry, lang) => entry[{ uz: 0, ru: 1, en: 2 }[L(lang)]];
 
-// ---- day 0: the announcement (everyone, 21 December)
+// ---- the announcement: sent once, on ANNOUNCE_DAY (the Sunday evening before the break), to every group and every private chat
+export const ANNOUNCE_DAY = '2026-12-20';
 const ANNOUNCE_GROUP = [
-  "🎄 <b>Kanikul boshlandi!</b>\n\n21-dekabrdan 17-yanvargacha dars yo'q. Shu kunlarda dars jadvali va eslatmalarni yubormayman, 18-yanvarda yana ish boshlayman.\n\nO'rniga har kuni guruhga bitta suhbat mavzusi tashlayman — javob yozishni unutmang 😄",
-  "🎄 <b>Начались каникулы!</b>\n\nС 21 декабря по 17 января занятий нет. В эти дни я не присылаю расписание и напоминания, а 18 января снова берусь за работу.\n\nВместо этого каждый день буду бросать в группу тему для разговора — не забывайте отвечать 😄",
-  "🎄 <b>Winter break has started!</b>\n\nThere are no classes from 21 December to 17 January. I won't send the timetable or reminders until then, and I'm back on 18 January.\n\nInstead, I'll drop one conversation topic into the group every day — don't forget to answer 😄",
+  "🎄❄️ <b>KANIKUL BOSHLANDI!</b>\n\n📣 Rasmiy e'lon: bugundan 17-yanvargacha dars ham yo'q, jadval ham yo'q, eslatma ham yo'q.\n\n🤝 Kelishuv shunday:\n• Siz meni bezovta qilmaysiz — men sizni bezovta qilmayman\n• Jadval so'rasangiz, «Dam oling!» deb javob beraman 😴\n• Har kuni guruhga bitta qiziq fakt yoki hazil tashlayman, oxirida savol bilan — bahslashib turing 😄\n\n18-yanvardan hammasi avvalgidek: jadval ham, eslatmalar ham qaytadi.\nYaxshi dam oling! 🛌🍊",
+  "🎄❄️ <b>КАНИКУЛЫ НАЧАЛИСЬ!</b>\n\n📣 Официальное объявление: с сегодняшнего дня и до 17 января нет ни пар, ни расписания, ни напоминаний.\n\n🤝 Договор такой:\n• Вы меня не беспокоите — я вас не беспокою\n• Спросите расписание — отвечу «Отдыхайте!» 😴\n• Каждый день буду бросать в группу интересный факт или шутку с вопросом в конце — спорьте на здоровье 😄\n\nС 18 января всё как раньше: и расписание, и напоминания вернутся.\nХорошего отдыха! 🛌🍊",
+  "🎄❄️ <b>THE BREAK HAS STARTED!</b>\n\n📣 Official announcement: from today until 17 January there are no classes, no timetable and no reminders.\n\n🤝 The deal:\n• You don't bother me — I don't bother you\n• Ask for the timetable and I'll reply \"Go and rest!\" 😴\n• Every day I'll drop a fun fact or a joke into the group with a question at the end — argue away 😄\n\nFrom 18 January everything is back: the timetable and the reminders.\nEnjoy your rest! 🛌🍊",
 ];
 const ANNOUNCE_PRIVATE = [
-  "🎄 <b>Kanikul boshlandi!</b>\n\n21-dekabrdan 17-yanvargacha dars yo'q — shu kunlarda dars eslatmalarini yubormayman, 18-yanvarda yana ish boshlayman.\n\nO'rniga ba'zan yengil gap-hazil yozib turaman 🙂 Xohlamasangiz, pastdagi tugma bilan o'chirib qo'yishingiz mumkin.",
-  "🎄 <b>Начались каникулы!</b>\n\nС 21 декабря по 17 января занятий нет — напоминаний о парах не будет, а 18 января я снова в деле.\n\nА пока иногда буду присылать лёгкие шутки и тёплые слова 🙂 Если не хотите, выключите кнопкой ниже.",
-  "🎄 <b>Winter break has started!</b>\n\nNo classes from 21 December to 17 January, so no class reminders — I'm back on 18 January.\n\nUntil then I'll send a light joke or a warm word now and then 🙂 If you'd rather not, switch it off with the button below.",
+  "🎄❄️ <b>KANIKUL BOSHLANDI!</b>\n\n📣 Bugundan 17-yanvargacha dars yo'q — shuning uchun jadval ham, eslatma ham yo'q.\n\n🤝 Kelishuv: siz meni bezovta qilmang, men ham sizni bezovta qilmayman. Jadval so'rasangiz — «Dam oling!» deb javob beraman 😴\n\nFaqat ba'zan yengil hazil yoki iliq gap yuborib turaman 🙂 Xohlamasangiz, pastdagi tugma bilan o'chirib qo'yishingiz mumkin.\n\n18-yanvardan hammasi qaytadi. Yaxshi dam oling! 🛌🍊",
+  "🎄❄️ <b>КАНИКУЛЫ НАЧАЛИСЬ!</b>\n\n📣 С сегодняшнего дня и до 17 января пар нет — значит, нет ни расписания, ни напоминаний.\n\n🤝 Договор: вы меня не беспокоите, и я вас не беспокою. Спросите расписание — отвечу «Отдыхайте!» 😴\n\nИногда буду присылать лёгкую шутку или тёплое слово 🙂 Если не хотите — выключите кнопкой ниже.\n\nС 18 января всё вернётся. Хорошего отдыха! 🛌🍊",
+  "🎄❄️ <b>THE BREAK HAS STARTED!</b>\n\n📣 From today until 17 January there are no classes — so no timetable and no reminders.\n\n🤝 The deal: you don't bother me, and I won't bother you. Ask for the timetable and I'll say \"Go and rest!\" 😴\n\nNow and then I'll send a light joke or a warm word 🙂 If you'd rather not, switch it off with the button below.\n\nEverything is back from 18 January. Enjoy your rest! 🛌🍊",
 ];
 // ---- day 27: the night before the classes
 const LAST_GROUP = [
@@ -112,15 +113,16 @@ export const holidayKeyboard = (lang, off = false) => ({ inline_keyboard: [[{ te
  * The text for day 'idx' (0…27). group = a group chat, else a private chat. Day 0 = the announcement, day 27 = "classes tomorrow".
  */
 export function holidayText(idx, lang, group) {
-  if (idx === 0) return pick(group ? ANNOUNCE_GROUP : ANNOUNCE_PRIVATE, lang);
+  if (idx === -1) return pick(group ? ANNOUNCE_GROUP : ANNOUNCE_PRIVATE, lang);
+  if (idx === 0) return null; // 21 December itself: the announcement went out the evening before
   if (idx === HOLIDAY_DAYS - 1) return pick(group ? LAST_GROUP : LAST_PRIVATE, lang);
   const e = (group ? GROUP : PERSONAL)[idx - 1];
   return e ? pick(e, lang) : null;
 }
 /** Minutes after midnight (Tashkent) a day's message goes out: the announcement for everybody at 09:00, then private 10:00 / groups 18:00. */
-export const holidayAt = (idx, group) => (idx === 0 ? 9 * 60 : group ? 18 * 60 : 10 * 60);
+export const holidayAt = (idx, group) => (idx === -1 ? 0 : group ? 18 * 60 : 10 * 60);
 /** Teachers (private chats) get the announcement and the last-day line only — the daily lines are written for students. */
-export const holidayForTeacher = (idx) => idx === 0 || idx === HOLIDAY_DAYS - 1;
+export const holidayForTeacher = (idx) => idx === -1 || idx === HOLIDAY_DAYS - 1;
 export const holidayLists = { GROUP, PERSONAL, ANNOUNCE_GROUP, ANNOUNCE_PRIVATE, LAST_GROUP };
 
 // ---- during the break the bot politely refuses to show timetables (until 13 January, so the first days of the new term can be checked)
