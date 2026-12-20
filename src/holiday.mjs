@@ -125,7 +125,8 @@ export const holidayLists = { GROUP, PERSONAL, ANNOUNCE_GROUP, ANNOUNCE_PRIVATE,
 
 // ---- during the break the bot politely refuses to show timetables (until 13 January, so the first days of the new term can be checked)
 export const REST_TO = '2027-01-13';
-export const holidayRest = (day) => day >= HOLIDAY_FROM && day <= REST_TO;
+export const REST_FROM = '2026-12-20'; // the break already counts as started on Sunday evening: no classes tomorrow
+export const holidayRest = (day) => day >= REST_FROM && day <= REST_TO;
 // 1st–3rd request of the day: a joking "go and rest"; from the 4th: the bot is tired too; after MAX it stays silent
 const REST_LIGHT = [
   ["😴 Dam olsangizchi! Kanikul — 13-yanvargacha jadval yo'q. Choy iching, miyangizga dam bering ☕", "😴 Отдохните же! Каникулы — до 13 января расписания нет. Выпейте чаю, дайте мозгу отдохнуть ☕", "😴 Go and rest! It's the break — no timetable until 13 January. Have some tea, let your brain relax ☕"],
